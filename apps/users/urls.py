@@ -1,4 +1,5 @@
 from django.urls import path
+from .login_captcha_views import LoginCaptchaView
 
 from .views import (
     AvatarUploadView,
@@ -17,6 +18,8 @@ app_name = "users"
 
 
 urlpatterns = [
+    # 匿名获取PNG图形验证码，登录时提交ID和图片字符。
+    path("auth/captcha/", LoginCaptchaView.as_view(), name="login-captcha"),
     # 用户登录
     path(
         "auth/login/",

@@ -6,6 +6,8 @@ from rest_framework import serializers
 
 from apps.accounts.services import AccountService
 from apps.users.models import UserProfile
+from .login_captcha_service import LoginCaptchaService
+from .password_reset_contact import PasswordResetContactSerializer
 from common.exceptions import BusinessException
 from rest_framework_simplejwt.exceptions import AuthenticationFailed, TokenError
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer as JWTTokenRefreshSerializer
@@ -65,6 +67,14 @@ class LoginSerializer(serializers.Serializer):
         },
     )
 
+    # 图形验证码必须先于账号认证通过，独立于短信/邮箱找回密码验证码。
+    captcha_id = serializers.UUIDField(required=True, write_only=True)
+    captcha_code = serializers.CharField(
+        min_length=4, max_length=4, required=True, write_only=True,
+        trim_whitespace=True,
+        error_messages={"required": "请输入图形验证码", "blank": "请输入图形验证码"},
+    )
+
     def validate(self, attrs):
         """
         解析登录账号，并使用Django认证体系校验密码。
@@ -72,6 +82,8 @@ class LoginSerializer(serializers.Serializer):
         同名用户名优先，避免邮箱形式的用户名被误识别成其他用户的邮箱。
         历史数据存在重复邮箱时拒绝邮箱登录，不任意选择一个账号。
         """
+        # 错误答案、密码错误也消耗本张图，阻止重复尝试同一验证码。
+        LoginCaptchaService.verify(attrs["captcha_id"], attrs["captcha_code"])
         account = attrs["username"]
         password = attrs["password"]
         login_username = account
@@ -892,24 +904,16 @@ class AvatarUploadSerializer(serializers.Serializer):
         return value
 
 
-class PasswordResetSendCodeSerializer(serializers.Serializer):
+class PasswordResetSendCodeSerializer(PasswordResetContactSerializer):
     """
     发送找回密码验证码。
     """
 
-    account = serializers.CharField(
-        max_length=150,
-    )
 
-
-class PasswordResetVerifyCodeSerializer(serializers.Serializer):
+class PasswordResetVerifyCodeSerializer(PasswordResetContactSerializer):
     """
     校验找回密码验证码。
     """
-
-    account = serializers.CharField(
-        max_length=150,
-    )
 
     code = serializers.CharField(
         min_length=6,
@@ -947,7 +951,10 @@ class PasswordResetSerializer(serializers.Serializer):
         if new_password != confirm_password:
             raise serializers.ValidationError("两次输入的密码不一致")
 
-        # 使用 Django 默认密码安全规则。
-        validate_password(new_password)
+        # 使用Django密码安全规则，失败时转为DRF参数错误，供前端展示。
+        try:
+            validate_password(new_password)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"new_password": list(exc.messages)})
 
         return attrs

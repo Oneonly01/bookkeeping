@@ -1,3 +1,7 @@
+from .batch_views import (
+    TagBatchDeleteView,
+)
+
 from django.urls import path
 
 from .views import (
@@ -6,6 +10,8 @@ from .views import (
 )
 
 urlpatterns = [
+    # 批量入口独立于单条接口，每批最多100条，整批成功或回滚。
+    path("batch-delete/", TagBatchDeleteView.as_view(), name="tag-batch-delete"),
     # ==========================================
     # 标签列表 / 新增标签
     # ==========================================

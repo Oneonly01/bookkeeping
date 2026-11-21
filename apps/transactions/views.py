@@ -692,7 +692,7 @@ class TransactionYearlyStatisticsView(APIView):
             "total_expense": (f"{statistics['total_expense']:.2f}"),
             # 全年结余。
             "total_balance": (f"{statistics['total_balance']:.2f}"),
-            # 1～12 月数据。
+            # 12～1月数据，按月份倒序返回。
             "months": months,
         }
 

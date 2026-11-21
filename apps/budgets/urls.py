@@ -1,3 +1,8 @@
+from .batch_views import (
+    BudgetBatchStatusView,
+    BudgetBatchDeleteView,
+)
+
 from django.urls import path
 
 from .views import (
@@ -9,6 +14,9 @@ from .views import (
 )
 
 urlpatterns = [
+    # 批量入口独立于单条接口，每批最多100条，整批成功或回滚。
+    path("batch-status/", BudgetBatchStatusView.as_view(), name="budget-batch-status"),
+    path("batch-delete/", BudgetBatchDeleteView.as_view(), name="budget-batch-delete"),
     # ==========================================
     # 预算列表 / 创建预算
     # ==========================================

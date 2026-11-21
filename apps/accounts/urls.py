@@ -1,3 +1,11 @@
+from .batch_views import (
+    AccountBatchDeleteView,
+)
+
+from .batch_views import (
+    AccountBatchStatusView,
+)
+
 # 导入 Django path。
 from django.urls import path
 
@@ -19,6 +27,10 @@ app_name = "accounts"
 
 # 账户模块路由。
 urlpatterns = [
+    # 批量入口独立于单条接口，每批最多100条，整批成功或回滚。
+    path("batch-delete/", AccountBatchDeleteView.as_view(), name="account-batch-delete"),
+    # 批量入口独立于单条接口，每批最多100条，整批成功或回滚。
+    path("batch-status/", AccountBatchStatusView.as_view(), name="account-batch-status"),
     # ==========================================
     # 账户列表 / 新增账户
     # ==========================================

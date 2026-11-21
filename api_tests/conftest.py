@@ -26,13 +26,11 @@ def anonymous(base_url):
 
 @pytest.fixture(scope="session")
 def api(anonymous, base_url):
-    credentials = {
-        "username": _required("API_TEST_USERNAME"),
-        "password": _required("API_TEST_PASSWORD"),
-    }
-    data = anonymous.ok("POST", "/api/v1/auth/login/", json=credentials)
-    assert data["access_token"]
-    return ApiClient(base_url, data["access_token"])
+    # 图形验证码由人工识别；服务端不提供测试后门或返回答案。
+    token = os.getenv("API_TEST_ACCESS_TOKEN")
+    if not token:
+        pytest.skip("请先通过图形验证码登录并设置API_TEST_ACCESS_TOKEN")
+    return ApiClient(base_url, token)
 
 
 @pytest.fixture

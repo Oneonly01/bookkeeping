@@ -1,3 +1,19 @@
+from .recurring_batch_views import (
+    RecurringBatchRunView,
+)
+
+from .recurring_batch_views import (
+    RecurringBatchStatusView,
+    RecurringBatchDeleteView,
+)
+
+from .batch_views import (
+    TransactionBatchDeleteView,
+    TransactionBatchRestoreView,
+    TransactionBatchCategoryView,
+    TransactionBatchTagsView,
+)
+
 from django.urls import path
 
 from .views import (
@@ -26,6 +42,16 @@ app_name = "transactions"
 
 
 urlpatterns = [
+    # 批量入口独立于单条接口，每批最多100条，整批成功或回滚。
+    path("recurring/batch-run/", RecurringBatchRunView.as_view(), name="recurring-batch-run"),
+    # 批量入口独立于单条接口，每批最多100条，整批成功或回滚。
+    path("recurring/batch-status/", RecurringBatchStatusView.as_view(), name="recurring-batch-status"),
+    path("recurring/batch-delete/", RecurringBatchDeleteView.as_view(), name="recurring-batch-delete"),
+    # 批量入口独立于单条接口，每批最多100条，整批成功或回滚。
+    path("batch-delete/", TransactionBatchDeleteView.as_view(), name="transaction-batch-delete"),
+    path("batch-restore/", TransactionBatchRestoreView.as_view(), name="transaction-batch-restore"),
+    path("batch-category/", TransactionBatchCategoryView.as_view(), name="transaction-batch-category"),
+    path("batch-tags/", TransactionBatchTagsView.as_view(), name="transaction-batch-tags"),
     # ==========================================
     # 周期账单模板 / 执行记录 / 手动执行
     # ==========================================

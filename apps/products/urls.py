@@ -1,3 +1,8 @@
+from .batch_views import (
+    ProductBatchStatusView,
+    ProductBatchDeleteView,
+)
+
 from django.urls import path
 
 from .views import (
@@ -7,6 +12,9 @@ from .views import (
 )
 
 urlpatterns = [
+    # 批量入口独立于单条接口，每批最多100条，整批成功或回滚。
+    path("batch-status/", ProductBatchStatusView.as_view(), name="product-batch-status"),
+    path("batch-delete/", ProductBatchDeleteView.as_view(), name="product-batch-delete"),
     # ==========================================
     # 商品列表 / 新增
     # ==========================================

@@ -1,5 +1,8 @@
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
+from django.core.cache import cache
+from unittest.mock import patch
+from .login_captcha_service import LoginCaptchaService
 
 from .models import UserProfile
 
@@ -19,10 +22,18 @@ class UsernameEmailLoginTests(APITestCase):
             password=cls.password,
         )
 
+    def setUp(self):
+        cache.clear()
+
     def login(self, account, password=None):
+        # 在隔离单元测试中固定生成答案，真实接口仍必须提交有效图形验证码。
+        with patch.object(LoginCaptchaService, "generate_code", return_value="A2B3"):
+            captcha = LoginCaptchaService.create()
         return self.client.post(
             "/api/v1/auth/login/",
             {
+                "captcha_id": captcha["captcha_id"],
+                "captcha_code": "A2B3",
                 "username": account,
                 "password": password if password is not None else self.password,
             },
@@ -103,6 +114,7 @@ class RegisterPasswordPolicyTests(APITestCase):
 
     def payload(self, **changes):
         return {
+            "register_type": "email",
             "username": "register-owner",
             "email": "register@example.com",
             "phone": "13800000009",
@@ -154,10 +166,11 @@ class RegisterPasswordPolicyTests(APITestCase):
         self.assertFalse(User.objects.exists())
         self.assertFalse(UserProfile.objects.exists())
 
-    def test_email_and_phone_remain_required(self):
+    def test_selected_registration_contact_remains_required(self):
         for field in ("email", "phone"):
             with self.subTest(field=field):
                 body = self.payload()
+                body["register_type"] = "email" if field == "email" else "phone"
                 body.pop(field)
                 response = self.client.post("/api/v1/auth/register/", body, format="json")
                 self.assertEqual(response.status_code, 400)

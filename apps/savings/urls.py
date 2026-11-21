@@ -1,3 +1,7 @@
+from .batch_views import (
+    SavingsBatchStatusView,
+)
+
 from django.urls import path
 
 from .views import (
@@ -12,6 +16,8 @@ from .views import (
 )
 
 urlpatterns = [
+    # 批量入口独立于单条接口，每批最多100条，整批成功或回滚。
+    path("goals/batch-status/", SavingsBatchStatusView.as_view(), name="savings-batch-status"),
     # ==========================================
     # 储蓄目标列表 / 创建
     # ==========================================

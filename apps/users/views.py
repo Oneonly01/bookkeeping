@@ -17,6 +17,7 @@ from .serializers import (
     UpdateUserProfileSerializer,
 )
 from .services import AuthService, UserService
+from .login_captcha_views import LoginAttemptThrottle
 
 
 class LoginView(APIView):
@@ -32,14 +33,18 @@ class LoginView(APIView):
     请求参数：
         {
             "username": "admin或已注册邮箱",
-            "password": "Test@123456"
+            "password": "Test@123456",
+            "captcha_id": "获取图形验证码返回的ID",
+            "captcha_code": "图片中的4位字符"
         }
 
     username字段可填写用户名或邮箱，邮箱匹配忽略大小写。
     """
 
-    # 登录接口必须允许匿名用户访问。
+    # 登录不应被浏览器残留的失效JWT阻断；每次都重新校验验证码与密码。
+    authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [LoginAttemptThrottle]
 
     def post(self, request):
         """
@@ -501,7 +506,7 @@ class PasswordResetSendCodeView(APIView):
         serializer.is_valid(raise_exception=True)
 
         user, code = PasswordResetService.send_code(
-            account=(serializer.validated_data["account"])
+            **serializer.validated_data
         )
 
         # ======================================
@@ -512,8 +517,11 @@ class PasswordResetSendCodeView(APIView):
         # 验证码有效期为 5 分钟，校验成功后立即失效。
         # 注意：该接口允许匿名访问，能获取响应的人即可继续重置密码。
         data = {
-            "account": serializer.validated_data["account"],
+            "account": serializer.validated_data.get("phone") or serializer.validated_data["email"],
             "debug_code": code,
+            # 手机号仅用于定位找回账号，登录仍使用用户名/邮箱。
+            # 回传实际用户名，避免前端将手机号误填到不支持手机号的登录接口。
+            "login_account": user.username,
         }
 
         return ApiResponse.success(
@@ -542,8 +550,7 @@ class PasswordResetVerifyCodeView(APIView):
         serializer.is_valid(raise_exception=True)
 
         reset_token = PasswordResetService.verify_code(
-            account=(serializer.validated_data["account"]),
-            code=(serializer.validated_data["code"]),
+            **serializer.validated_data,
         )
 
         return ApiResponse.success(

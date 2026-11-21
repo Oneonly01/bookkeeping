@@ -7,12 +7,11 @@ from client import ApiClient
 
 @pytest.fixture(scope="session")
 def second_api(anonymous, base_url):
-    username = os.getenv("API_TEST_USERNAME_2")
-    password = os.getenv("API_TEST_PASSWORD_2")
-    if not username or not password:
-        pytest.skip("set API_TEST_USERNAME_2 and API_TEST_PASSWORD_2 for cross-user tests")
-    data = anonymous.ok("POST", "/api/v1/auth/login/", json={"username": username, "password": password})
-    return ApiClient(base_url, data["access_token"])
+    # 图形验证码由人工识别；服务端不提供测试后门或返回答案。
+    token = os.getenv("API_TEST_ACCESS_TOKEN_2")
+    if not token:
+        pytest.skip("请先通过图形验证码登录并设置API_TEST_ACCESS_TOKEN_2")
+    return ApiClient(base_url, token)
 
 
 @pytest.mark.negative

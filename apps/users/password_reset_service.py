@@ -2,7 +2,6 @@ from django.contrib.auth import (
     get_user_model,
 )
 from django.db import transaction
-from django.db.models import Q
 
 from common.exceptions import (
     BusinessException,
@@ -10,6 +9,8 @@ from common.exceptions import (
 from common.utils.verification_code import (
     VerificationCodeService,
 )
+
+from .password_reset_contact import PasswordResetContactSerializer
 
 User = get_user_model()
 
@@ -20,42 +21,40 @@ class PasswordResetService:
     """
 
     @staticmethod
-    def find_user(
-        account: str,
-    ):
-        """
-        根据账号或邮箱查询用户。
-
-        当前项目使用 Django 默认 User，
-        所以这里先支持：
-
-        username
-        email
-
-        如果你的手机号存放在 UserProfile，
-        后面可以继续把手机号查询条件加进来。
-        """
-
-        user = User.objects.filter(Q(username=account) | Q(email=account)).first()
-
-        if user is None:
-            raise BusinessException("用户不存在")
-
+    def find_user(account=None, phone=None, email=None):
+        """按绑定手机号或邮箱查询；两项同时传入时必须匹配同一个用户。"""
+        contact = PasswordResetContactSerializer(data={
+            key: value for key, value in {"account": account, "phone": phone, "email": email}.items()
+            if value is not None
+        })
+        contact.is_valid(raise_exception=True)
+        data = contact.validated_data
+        filters = {}
+        if data.get("phone"):
+            filters["profile__phone"] = data["phone"]
+        if data.get("email"):
+            filters["email__iexact"] = data["email"]
+        # 使用交集，不允许两个联系方式分别属于不同用户时任意选择其一。
+        users = list(User.objects.filter(**filters)[:2])
+        if len(users) > 1:
+            raise BusinessException("邮箱信息存在冲突，请使用绑定手机号找回")
+        if not users:
+            raise BusinessException("未找到匹配的手机号或邮箱")
+        user = users[0]
         if not user.is_active:
             raise BusinessException("当前用户已被禁用")
-
         return user
 
     @classmethod
     def send_code(
         cls,
-        account: str,
+        account=None, phone=None, email=None,
     ):
         """
         生成并保存找回密码验证码。
         """
 
-        user = cls.find_user(account)
+        user = cls.find_user(account=account, phone=phone, email=email)
 
         # 生成验证码。
         code = VerificationCodeService.generate_code()
@@ -73,8 +72,8 @@ class PasswordResetService:
     @classmethod
     def verify_code(
         cls,
-        account: str,
-        code: str,
+        account=None,
+        code=None, phone=None, email=None,
     ):
         """
         验证找回密码验证码。
@@ -82,7 +81,7 @@ class PasswordResetService:
         成功后生成一次性 reset_token。
         """
 
-        user = cls.find_user(account)
+        user = cls.find_user(account=account, phone=phone, email=email)
 
         valid = VerificationCodeService.verify_code(
             user_id=user.id,
