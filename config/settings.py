@@ -19,6 +19,12 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
+# 仅供测试调试：显式开启后，登录验证码接口返回图片中的明文答案。
+# 默认关闭，不随 DEBUG 自动开启；正式环境应始终保持关闭。
+LOGIN_CAPTCHA_RETURN_CODE = os.getenv(
+    "LOGIN_CAPTCHA_RETURN_CODE", "false"
+).strip().lower() in {"true", "1", "yes", "on"}
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 

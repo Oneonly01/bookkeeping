@@ -10,6 +10,8 @@ from datetime import timedelta
 BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = "isolated-bookkeeping-test-secret-key-1234567890"
 DEBUG = False
+# 测试默认复用正式接口的响应结构；个别调试场景通过 override_settings 开启。
+LOGIN_CAPTCHA_RETURN_CODE = False
 ALLOWED_HOSTS = ["testserver", "localhost"]
 INSTALLED_APPS = [
     "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",

@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.test import override_settings
 from PIL import Image
 from rest_framework.test import APITestCase
 
@@ -42,6 +43,21 @@ class LoginCaptchaTests(APITestCase):
         digest = cache.get("login_captcha:" + captcha["captcha_id"])
         self.assertEqual(len(digest), 64)
         self.assertNotEqual(digest, "A2B3")
+
+    @override_settings(LOGIN_CAPTCHA_RETURN_CODE=True)
+    def test_debug_switch_returns_current_answer_without_changing_one_time_verification(self):
+        captcha = self.captcha()
+        self.assertEqual(set(captcha), {"captcha_id", "image", "expires_in", "captcha_code"})
+        self.assertEqual(captcha["captcha_code"], "A2B3")
+        digest = cache.get("login_captcha:" + captcha["captcha_id"])
+        self.assertEqual(len(digest), 64)
+        self.assertNotEqual(digest, captcha["captcha_code"])
+        self.assertEqual(self.login(captcha, captcha["captcha_code"]).status_code, 200)
+        self.assertEqual(self.login(captcha, captcha["captcha_code"]).status_code, 400)
+
+    @override_settings(DEBUG=True, LOGIN_CAPTCHA_RETURN_CODE=False)
+    def test_debug_mode_alone_does_not_expose_the_answer(self):
+        self.assertNotIn("captcha_code", self.captcha())
 
     def test_valid_lowercase_code_allows_password_login_and_replay_is_rejected(self):
         captcha = self.captcha()

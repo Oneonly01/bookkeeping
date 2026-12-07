@@ -1,9 +1,10 @@
-"""登录图形验证码：PNG图片、短期缓存、一次性校验，不返回明文答案。"""
+"""登录图形验证码：PNG图片、短期缓存、一次性校验，默认不返回明文答案。"""
 import base64
 import secrets
 from io import BytesIO
 from uuid import uuid4
 
+from django.conf import settings
 from django.core.cache import cache
 from django.utils.crypto import salted_hmac
 from PIL import Image, ImageDraw, ImageFont
@@ -52,7 +53,12 @@ class LoginCaptchaService:
         code = cls.generate_code()
         image = cls.render_image(code)
         cache.set(f"login_captcha:{captcha_id}", cls._digest(captcha_id, code), timeout=cls.TIMEOUT)
-        return {"captcha_id": captcha_id, "image": image, "expires_in": cls.TIMEOUT}
+        data = {"captcha_id": captcha_id, "image": image, "expires_in": cls.TIMEOUT}
+        # 仅在显式启用测试开关时返回当前图片的答案，方便 Apifox 自动提取。
+        # 缓存仍只保存摘要，有效期、一次性校验和请求频率限制继续生效。
+        if getattr(settings, "LOGIN_CAPTCHA_RETURN_CODE", False):
+            data["captcha_code"] = code
+        return data
 
     @classmethod
     def verify(cls, captcha_id, code):
